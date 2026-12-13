@@ -1,7 +1,12 @@
-// Lantern Depths — The Threefold Maze.
+// Lantern Depths — 3 Maze Depths, Brass Keys & Gates, Wraith Hunters,
+// Fog Map, Timed S-Rank Escape.
 // Descend three seeded mazes by lantern light: find each brass key, unlock
 // the glowing gate, and escape while wraiths hunt you through the dark.
 // The map fills in as you explore; every run is timed, stepped and scored.
+// v2 readability pass: pale warm corridors against dark saturated walls,
+// a bigger outlined hero with a YOU marker, lighter lantern fog, a light
+// beacon over the EXIT gate, and a golden breadcrumb trail on every tile
+// you have walked, so your route through the maze is always visible.
 import { generateMaze, bfsDistances, findPath, farthestFloor, floorTilesAtDistance, makeRng, hash2 } from './maze-generator.js';
 import { THEMES, DIFFICULTIES } from './themes.js';
 import { LanternAudio } from './audio-synth.js';
@@ -25,7 +30,7 @@ const G = {
   time: 0, depthTime: 0, steps: 0, score: 0, hearts: 5, maxHearts: 5,
   stamina: 1, gemsGot: 0, gemsTotal: 0, oil: 0,
   particles: [], floaters: [], banner: '', bannerUntil: 0,
-  clickPath: [], camX: 0, camY: 0, shake: 0, flash: 0,
+  clickPath: [], camX: 0, camY: 0, shake: 0, flash: 0, trail: new Set(),
   keys: new Set(), clickables: [], viewScale: 1, viewOX: 0, viewOY: 0,
   best: null, lastTile: '', stepClock: 0, wraithWarnAt: 0, descendAt: 0,
   finalStats: null, startedAt: 0,
@@ -89,6 +94,7 @@ function setupDepth(depth) {
   const start = tileCenter({ x: 1, y: 1 });
   G.player = { x: start.x, y: start.y, vx: 0, vy: 0, face: 1, moving: false, sprinting: false, invulnUntil: 0, bob: 0 };
   G.clickPath = [];
+  G.trail = new Set(['1,1']); // golden breadcrumbs: tiles walked this depth
   G.depthTime = 0;
   G.lastTile = '1,1';
   markExplored();
@@ -351,6 +357,8 @@ function update(dt) {
   const tileKey = tile.x + ',' + tile.y;
   if (tileKey !== G.lastTile) {
     G.lastTile = tileKey;
+    G.trail.delete(tileKey); // re-insert: Set order = recency for the fade
+    G.trail.add(tileKey);
     G.steps++;
     collectAt(tile);
     tryGate(tile);
@@ -430,7 +438,15 @@ function drawWallTile(sx, sy, tx, ty, theme, now) {
   rr(sx + 2, sy + 2, TILE - 4, TILE - 13, 5);
   ctx.fill();
   ctx.strokeStyle = theme.wallLine;
-  ctx.lineWidth = 1.4;
+  ctx.lineWidth = 1.9;
+  ctx.stroke();
+  // Bright top-left rim so each dark block separates from the pale corridor.
+  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(sx + 4, sy + TILE - 15);
+  ctx.lineTo(sx + 4, sy + 5);
+  ctx.lineTo(sx + TILE - 5, sy + 5);
   ctx.stroke();
   ctx.strokeStyle = 'rgba(0,0,0,0.28)';
   ctx.beginPath();
@@ -439,8 +455,8 @@ function drawWallTile(sx, sy, tx, ty, theme, now) {
   ctx.moveTo(sx + TILE / 2 + (hsh - 0.5) * 10, sy + 14);
   ctx.lineTo(sx + TILE / 2 + (hsh - 0.5) * 10, sy + TILE - 12);
   ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.10)';
-  ctx.fillRect(sx + 3, sy + 3, TILE - 6, 3);
+  ctx.fillStyle = 'rgba(255,255,255,0.20)';
+  ctx.fillRect(sx + 3, sy + 3, TILE - 6, 4);
   if (hsh > 0.86) drawWallDecor(sx, sy, theme, now, hsh);
 }
 
@@ -479,16 +495,19 @@ function drawWallDecor(sx, sy, theme, now, hsh) {
 function drawFloorTile(sx, sy, tx, ty, theme) {
   ctx.fillStyle = (tx + ty) % 2 ? theme.floorA : theme.floorB;
   ctx.fillRect(sx, sy, TILE, TILE);
-  // A pale worn path that joins up with neighbouring corridor tiles, so
-  // the walkable network is visible as one connected route.
-  ctx.fillStyle = 'rgba(255,240,200,0.09)';
-  ctx.beginPath(); ctx.arc(sx + TILE / 2, sy + TILE / 2, TILE * 0.3, 0, 6.29); ctx.fill();
+  // A pale warm worn path that joins up with neighbouring corridor tiles,
+  // so the walkable network reads as one bright connected route against
+  // the dark wall blocks (v2: alpha 0.09 -> 0.28, wider joins).
+  ctx.fillStyle = 'rgba(255,238,196,0.14)';
+  ctx.fillRect(sx, sy, TILE, TILE);
+  ctx.fillStyle = 'rgba(255,238,196,0.20)';
+  ctx.beginPath(); ctx.arc(sx + TILE / 2, sy + TILE / 2, TILE * 0.32, 0, 6.29); ctx.fill();
   const grid = G.maze.grid, cols = G.maze.cols, rows = G.maze.rows;
   const open = (nx, ny) => nx >= 0 && ny >= 0 && nx < cols && ny < rows && grid[ny * cols + nx] === 0;
-  if (open(tx + 1, ty)) ctx.fillRect(sx + TILE / 2, sy + TILE * 0.3, TILE / 2, TILE * 0.4);
-  if (open(tx - 1, ty)) ctx.fillRect(sx, sy + TILE * 0.3, TILE / 2, TILE * 0.4);
-  if (open(tx, ty + 1)) ctx.fillRect(sx + TILE * 0.3, sy + TILE / 2, TILE * 0.4, TILE / 2);
-  if (open(tx, ty - 1)) ctx.fillRect(sx + TILE * 0.3, sy, TILE * 0.4, TILE / 2);
+  if (open(tx + 1, ty)) ctx.fillRect(sx + TILE / 2, sy + TILE * 0.26, TILE / 2, TILE * 0.48);
+  if (open(tx - 1, ty)) ctx.fillRect(sx, sy + TILE * 0.26, TILE / 2, TILE * 0.48);
+  if (open(tx, ty + 1)) ctx.fillRect(sx + TILE * 0.26, sy + TILE / 2, TILE * 0.48, TILE / 2);
+  if (open(tx, ty - 1)) ctx.fillRect(sx + TILE * 0.26, sy, TILE * 0.48, TILE / 2);
   ctx.strokeStyle = theme.floorEdge;
   ctx.lineWidth = 1;
   ctx.strokeRect(sx + 0.5, sy + 0.5, TILE - 1, TILE - 1);
@@ -513,11 +532,26 @@ function drawExitGate(sx, sy, now) {
   const theme = G.theme;
   const cx = sx + TILE / 2, cy = sy + TILE / 2;
   const pulse = 0.72 + Math.sin(now / 420) * 0.28;
-  const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 86);
-  glow.addColorStop(0, theme.glow + (0.55 * pulse) + ')');
+  const glowR = G.gateOpen ? 108 : 86;
+  const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, glowR);
+  glow.addColorStop(0, theme.glow + ((G.gateOpen ? 0.72 : 0.55) * pulse) + ')');
   glow.addColorStop(1, theme.glow + '0)');
   ctx.fillStyle = glow;
-  ctx.beginPath(); ctx.arc(cx, cy, 86, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, glowR, 0, 6.29); ctx.fill();
+  // Vertical light beacon so the EXIT is findable across the whole view.
+  const beamH = G.gateOpen ? 190 : 140;
+  const beam = ctx.createLinearGradient(cx, sy - beamH, cx, sy + TILE);
+  beam.addColorStop(0, theme.glow + '0)');
+  beam.addColorStop(1, theme.glow + ((G.gateOpen ? 0.62 : 0.38) * pulse) + ')');
+  ctx.fillStyle = beam;
+  ctx.beginPath();
+  ctx.moveTo(cx - 7, sy + TILE);
+  ctx.lineTo(cx - 20, sy - beamH);
+  ctx.lineTo(cx + 20, sy - beamH);
+  ctx.lineTo(cx + 7, sy + TILE);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,' + 0.35 * pulse + ')';
+  ctx.fillRect(cx - 2.5, sy - beamH + 18, 5, beamH + TILE - 18);
   // Stone arch with a swirling portal inside.
   ctx.fillStyle = '#2a3140';
   rr(sx - 3, sy - 16, TILE + 6, TILE + 18, 10); ctx.fill();
@@ -527,7 +561,7 @@ function drawExitGate(sx, sy, now) {
   portal.addColorStop(0.35, theme.accentSoft);
   portal.addColorStop(1, theme.accent);
   ctx.fillStyle = portal;
-  ctx.beginPath(); ctx.ellipse(cx, cy + 5, 16, 23, 0, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx, cy + 5, G.gateOpen ? 18.5 : 16, G.gateOpen ? 26 : 23, 0, 0, 6.29); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.75)';
   ctx.lineWidth = 2;
   for (let i = 0; i < 3; i++) {
@@ -564,13 +598,15 @@ function drawExitGate(sx, sy, now) {
 
 function drawKeyItem(sx, sy, now) {
   const cx = sx + TILE / 2, cy = sy + TILE / 2 + Math.sin(now / 380) * 4;
-  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 40);
-  glow.addColorStop(0, 'rgba(255,215,106,0.65)');
+  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 60);
+  glow.addColorStop(0, 'rgba(255,215,106,0.82)');
+  glow.addColorStop(0.55, 'rgba(255,215,106,0.34)');
   glow.addColorStop(1, 'rgba(255,215,106,0)');
   ctx.fillStyle = glow;
-  ctx.beginPath(); ctx.arc(cx, cy, 40, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, 60, 0, 6.29); ctx.fill();
   ctx.save();
   ctx.translate(cx, cy);
+  ctx.scale(1.3, 1.3);
   ctx.rotate(Math.sin(now / 620) * 0.35 - 0.5);
   ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 5; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.arc(-9, 0, 8, 0, 6.29); ctx.stroke();
@@ -641,11 +677,20 @@ function drawPlayer(sx, sy, now) {
   const p = G.player;
   const bob = p.moving ? Math.abs(Math.sin(p.bob)) * 3.4 : Math.sin(now / 700) * 1.2;
   // Ground ring of lantern light so the hero pops from the stone.
-  const ring = ctx.createRadialGradient(sx, sy + 8, 2, sx, sy + 8, 40);
-  ring.addColorStop(0, 'rgba(255,220,150,0.34)');
+  const ring = ctx.createRadialGradient(sx, sy + 10, 2, sx, sy + 10, 56);
+  ring.addColorStop(0, 'rgba(255,220,150,0.52)');
+  ring.addColorStop(0.6, 'rgba(255,220,150,0.22)');
   ring.addColorStop(1, 'rgba(255,220,150,0)');
   ctx.fillStyle = ring;
-  ctx.beginPath(); ctx.ellipse(sx, sy + 9, 40, 26, 0, 0, 6.29); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(sx, sy + 11, 56, 36, 0, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,233,168,0.75)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.ellipse(sx, sy + 12, 34, 20, 0, 0, 6.29); ctx.stroke();
+  // v2: hero drawn ~1.3x larger with a bright outline (see cloak stroke).
+  ctx.save();
+  ctx.translate(sx, sy + 6);
+  ctx.scale(1.3, 1.3);
+  ctx.translate(-sx, -(sy + 6));
   if (now < p.invulnUntil && Math.floor(now / 110) % 2 === 0) ctx.globalAlpha = 0.45;
   ctx.fillStyle = 'rgba(0,0,0,0.4)';
   ctx.beginPath(); ctx.ellipse(sx, sy + 19, 15, 5.5, 0, 0, 6.29); ctx.fill();
@@ -660,10 +705,11 @@ function drawPlayer(sx, sy, now) {
   ctx.lineTo(sx - 12, sy + 19);
   ctx.bezierCurveTo(sx - 15, sy + 6, sx - 16, sy - 18 - bob, sx, sy - 25 - bob);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(159,232,255,0.5)'; ctx.lineWidth = 1.6; ctx.stroke();
+  ctx.strokeStyle = '#c9f4ff'; ctx.lineWidth = 2.4; ctx.stroke();
   // Hood and face in shadow, eyes catching lantern light.
   ctx.fillStyle = '#12333d';
   ctx.beginPath(); ctx.arc(sx, sy - 15 - bob, 10.5, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = 'rgba(201,244,255,0.85)'; ctx.lineWidth = 1.8; ctx.stroke();
   ctx.fillStyle = '#0a1c22';
   ctx.beginPath(); ctx.arc(sx + p.face * 2, sy - 13 - bob, 7.4, 0, 6.29); ctx.fill();
   ctx.fillStyle = '#ffe9a8';
@@ -689,6 +735,13 @@ function drawPlayer(sx, sy, now) {
   ctx.fillStyle = '#fff8dd';
   ctx.beginPath(); ctx.ellipse(lx, ly + 3.5, 2.2, 4, 0, 0, 6.29); ctx.fill();
   ctx.globalAlpha = 1;
+  ctx.restore();
+  // YOU marker: the hero is unmissable even in a shrunk screenshot.
+  const labelY = sy - 46 - bob;
+  rr(sx - 24, labelY - 11, 48, 22, 11);
+  ctx.fillStyle = 'rgba(10,16,26,0.92)'; ctx.fill();
+  ctx.strokeStyle = '#ffd76a'; ctx.lineWidth = 1.8; ctx.stroke();
+  text('▼ YOU', sx, labelY + 1, 13, '#ffe9a8', 'center', 900);
 }
 
 function drawWraith(sx, sy, w, now) {
@@ -742,6 +795,29 @@ function drawWorld(now) {
       else drawFloorTile(sx, sy, tx, ty, theme);
     }
   }
+  // Golden breadcrumb trail: every tile walked this depth, so the route
+  // taken (and the way back) is visible at a glance.
+  // Recent breadcrumbs burn bright, older ones fade — the fresh route to
+  // the hero reads first, the full walked history stays faintly visible.
+  let trailI = 0;
+  const trailN = Math.max(1, G.trail.size);
+  for (const key of G.trail) {
+    trailI++;
+    const comma = key.indexOf(',');
+    const tx = Number(key.slice(0, comma)), ty = Number(key.slice(comma + 1));
+    if (tx < x0 || tx > x1 || ty < y0 || ty > y1) continue;
+    const rec = trailI / trailN;
+    const bx = (tx + 0.5) * TILE - camX, by = HUD_H + (ty + 0.5) * TILE - camY;
+    ctx.fillStyle = 'rgba(255,205,80,' + (0.16 + 0.78 * rec * rec) + ')';
+    ctx.beginPath(); ctx.arc(bx, by, 2.6 + 2.4 * rec, 0, 6.29); ctx.fill();
+    if (rec > 0.55) {
+      ctx.strokeStyle = 'rgba(90,60,10,0.9)';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = '#fff3c4';
+      ctx.beginPath(); ctx.arc(bx - 1.2, by - 1.2, 1.6, 0, 6.29); ctx.fill();
+    }
+  }
   // Click-to-walk route dots.
   ctx.fillStyle = 'rgba(255,233,168,0.85)';
   for (const node of G.clickPath) {
@@ -767,12 +843,14 @@ function drawWorld(now) {
   ctx.globalAlpha = 1;
   // Lantern fog: bright heart, explored silhouettes beyond, true dark far out.
   const px = G.player.x - camX, py = HUD_H + G.player.y - camY;
-  const radius = (G.oil > 0 ? 430 : 356) + Math.sin(now / 480) * 7;
+  // v2: wider, lighter fog (edge 0.90 -> 0.72) so the maze network stays
+  // readable beyond the lantern heart while the dark still presses in.
+  const radius = (G.oil > 0 ? 486 : 414) + Math.sin(now / 480) * 7;
   const fog = ctx.createRadialGradient(px, py, radius * 0.32, px, py, radius * 1.85);
   fog.addColorStop(0, 'rgba(' + theme.fog + ',0)');
-  fog.addColorStop(0.45, 'rgba(' + theme.fog + ',0.06)');
-  fog.addColorStop(0.72, 'rgba(' + theme.fog + ',0.56)');
-  fog.addColorStop(1, 'rgba(' + theme.fog + ',0.90)');
+  fog.addColorStop(0.45, 'rgba(' + theme.fog + ',0.03)');
+  fog.addColorStop(0.72, 'rgba(' + theme.fog + ',0.34)');
+  fog.addColorStop(1, 'rgba(' + theme.fog + ',0.72)');
   ctx.fillStyle = fog;
   ctx.fillRect(0, HUD_H, VIEW_W, viewH);
   // Warm lantern tint inside the light.
@@ -833,6 +911,14 @@ function drawMinimap(x, y, w, h, fullReveal) {
     ctx.fillStyle = color;
     ctx.beginPath(); ctx.arc(x + (tx + 0.5) * cw, y + (ty + 0.5) * ch, r, 0, 6.29); ctx.fill();
   };
+  let mapTrailI = 0;
+  const mapTrailN = Math.max(1, G.trail.size);
+  for (const key of G.trail) {
+    mapTrailI++;
+    const comma = key.indexOf(',');
+    const rec = mapTrailI / mapTrailN;
+    dot(Number(key.slice(0, comma)), Number(key.slice(comma + 1)), 'rgba(255,205,80,' + (0.25 + 0.7 * rec * rec) + ')', 2.1);
+  }
   for (const gem of G.gems) if (!gem.got && (fullReveal || G.explored[gem.y * maze.cols + gem.x])) dot(gem.x, gem.y, '#54d8f0', 2.6);
   if (!G.hasKey && G.keyItem && (fullReveal || G.explored[G.keyItem.y * maze.cols + G.keyItem.x])) dot(G.keyItem.x, G.keyItem.y, '#ffd76a', 4.4);
   if (G.exit && (fullReveal || G.explored[G.exit.y * maze.cols + G.exit.x] || G.hasKey)) {
@@ -939,7 +1025,7 @@ function drawHudAndSidebar(now) {
   text('WASD / arrows move · SHIFT sprint', sx, y, 13.5, '#c6d4f2', 'left', 700);
   text('Click a corridor to pathfind there', sx, y + 23, 13.5, '#c6d4f2', 'left', 700);
   text('M full map · P pause · H help · Q mute', sx, y + 46, 13.5, '#c6d4f2', 'left', 700);
-  text('◆ gem  ● you  ● gate  ● wraith', sx, y + 72, 12.5, '#8fa5c9', 'left', 700);
+  text('◆ gem  ● you  ● gate  ● wraith  ● gold trail = walked', sx, y + 72, 12, '#8fa5c9', 'left', 700);
 }
 
 function drawMazePreview(x, y, w, h, now) {
@@ -1034,6 +1120,9 @@ function drawTitle(now) {
   text('1  Search by lantern light — the map fills in behind you.', 700, 580, 15, '#e8eefc', 'left', 600);
   text('2  Take the brass key; the gold arrow turns toward the gate.', 700, 606, 15, '#e8eefc', 'left', 600);
   text('3  Unlock, escape, descend. Wrong turns cost time, hearts, score.', 700, 632, 15, '#e8eefc', 'left', 600);
+  // Feature strip: the whole game in one line, readable at a glance.
+  panel(64, 668, 1152, 38, 'rgba(13,20,32,0.92)');
+  text('3 depths  ·  keys & gates  ·  wraith hunters  ·  fog map  ·  timed S-rank', W / 2, 688, 18, '#ffe9a8', 'center', 900);
 }
 
 function drawOverlayPanel(title, lines) {
@@ -1109,6 +1198,7 @@ function render(now) {
       'Find the 🗝 brass key, then follow the gold arrow',
       'Unlock the glowing EXIT gate and step through',
       '◆ gems score · ♥ hearts heal · OIL widens your light',
+      'Gold breadcrumbs mark every tile you have walked',
       'Spike traps and wraith touches cost a heart',
       'M — full map    P — pause    Q — mute    H — close help',
     ]);
@@ -1200,6 +1290,8 @@ function walkRouteForShot(route, collectGems) {
   for (const node of route) {
     const c = tileCenter(node);
     G.player.x = c.x; G.player.y = c.y;
+    G.trail.delete(node.x + ',' + node.y);
+    G.trail.add(node.x + ',' + node.y);
     markExplored();
     if (collectGems) {
       for (const gem of G.gems) {
@@ -1220,27 +1312,31 @@ function stageShot(name) {
     const toKey = findPath(G.maze, 1, 1, G.keyItem.x, G.keyItem.y) || [];
     const toGate = findPath(G.maze, G.keyItem.x, G.keyItem.y, G.exit.x, G.exit.y) || [];
     const route = [...toKey, ...toGate.slice(0, Math.max(0, toGate.length - 5))];
+    // v2 hero shot: the climax, not the search — key in hand, gate already
+    // open and beacon-lit, wraith in chase right behind the breadcrumb trail.
     G.hasKey = true;
+    G.gateOpen = true;
     walkRouteForShot(route, true);
     G.steps = route.length; G.time = 96.4; G.depthTime = 96.4; G.score += 375;
-    G.player.face = 1;
+    G.player.face = G.exit.x >= playerTile().x ? 1 : -1;
     // Frame player and gate together instead of pinning both to a corner.
     const gateC = tileCenter(G.exit);
     G.camX = Math.min(Math.max(0, G.maze.cols * TILE - VIEW_W), Math.max(0, (G.player.x + gateC.x) / 2 - VIEW_W / 2));
     G.camY = Math.min(Math.max(0, G.maze.rows * TILE - (H - HUD_H)), Math.max(0, (G.player.y + gateC.y) / 2 - (H - HUD_H) / 2));
-    if (G.wraiths[0] && route.length > 9) {
-      const behind = route[route.length - 8];
+    if (G.wraiths[0] && route.length > 7) {
+      const behind = route[route.length - 5];
       const c = tileCenter(behind);
       G.wraiths[0].x = c.x; G.wraiths[0].y = c.y; G.wraiths[0].tx = behind.x; G.wraiths[0].ty = behind.y;
       G.wraiths[0].mode = 'chase';
     }
-    banner('Brass key found — the glowing gate is just ahead!', 999);
+    banner('Gate open — escape before the wraith catches you!', 999);
   } else if (name === 'deep') {
     setupDepth(1);
     G.gemsTotal = 30;
     const toKey = findPath(G.maze, 1, 1, G.keyItem.x, G.keyItem.y) || [];
-    const route = toKey.slice(0, Math.floor(toKey.length * 0.62));
+    const route = toKey.slice(0, Math.floor(toKey.length * 0.68));
     walkRouteForShot(route, true);
+    G.camY = Math.max(0, G.camY - TILE); // keep the EXIT gate inside the frame
     G.steps = 214; G.time = 228.7; G.depthTime = 118.2; G.score = 1875; G.hearts = 4; G.gemsGot = Math.max(G.gemsGot, 7);
     if (G.wraiths[0] && route.length > 7) {
       const behind = route[route.length - 6];
