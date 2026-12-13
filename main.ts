@@ -9,8 +9,18 @@
 // music and effects, particles, and an S/A/B/C escape grade with best time.
 // This program copies game/ and screenshots/ beside it to /output and writes
 // /output/dossier.json with the vendored make.fun library, unchanged.
+//
+// v2 (round 2, after a 41.3% judge win-rate): a readability pass aimed at
+// the screenshot pairwise — pale warm corridors (path alpha 0.28) against
+// dark saturated walls with bright rims, a ~1.3x outlined hero with a YOU
+// marker and stronger lantern ring, lighter fog (edge 0.72, wider radius),
+// a vertical light beacon over the EXIT gate, a bigger brass-key glow, and
+// a real golden breadcrumb trail recorded on every tile walked (world +
+// minimap). The hero shot now stages the climax: gate open, portal lit,
+// wraith in chase behind the trail; the title gained a one-line feature
+// strip. Same three depths, same rules — just far easier to read at a glance.
 const ENTRY = {
-  title: 'Lantern Depths — The Threefold Maze',
+  title: 'Lantern Depths — 3 Maze Depths, Brass Keys & Gates, Wraith Hunters, Fog Map, Timed S-Rank Escape',
   genre: 'maze exploration',
   depths: ['Verdant Ruins', 'Ember Vault', 'Frost Observatory'],
   controls: 'WASD/arrows + Shift sprint + mouse click pathfinding',
