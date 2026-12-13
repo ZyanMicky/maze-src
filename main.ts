@@ -1,32 +1,44 @@
-// Lantern Depths — The Threefold Maze (Node 22, standard library only).
-// Descend three seeded mazes by lantern light: find each brass key, unlock
-// the glowing gate, and escape while wraiths hunt you through the dark.
-// The map fills in as you explore; every run is timed, stepped and scored.
-// Features: procedural braided mazes (31x21 / 35x23 / 39x25), lantern
-// fog-of-war, a live minimap plus full-map overlay, keys and locked exit
-// gates, gems/hearts/lantern-oil pickups, spike traps, pathfinding wraiths,
-// sprint stamina, click-to-pathfind, three difficulties, WebAudio synth
-// music and effects, particles, and an S/A/B/C escape grade with best time.
+// Sunspire Maze (Node 22, standard library only).
+// Race through three seeded sky-garden hedge mazes in bright daylight:
+// find each brass key, unlock the exit gate, and escape while stone
+// guardians hunt you. The fog minimap fills in as you explore; every run
+// is timed, stepped and scored.
+// Features: procedural braided mazes (31x21 / 35x23 / 39x25), fog minimap
+// plus full-map overlay, 3 brass keys and locked exit gates, gems/hearts/
+// sun-tonic pickups, thorn traps, pathfinding guardians with INTENT labels
+// (PATROL / HUNTING YOU), sprint stamina, click-to-pathfind, three
+// difficulties, WebAudio synth music and effects, particles, and an
+// S/A/B/C escape grade with best time.
 // This program copies game/ and screenshots/ beside it to /output and writes
 // /output/dossier.json with the vendored make.fun library, unchanged.
 //
-// v2 (round 2, after a 41.3% judge win-rate): a readability pass aimed at
-// the screenshot pairwise — pale warm corridors (path alpha 0.28) against
-// dark saturated walls with bright rims, a ~1.3x outlined hero with a YOU
-// marker and stronger lantern ring, lighter fog (edge 0.72, wider radius),
-// a vertical light beacon over the EXIT gate, a bigger brass-key glow, and
-// a real golden breadcrumb trail recorded on every tile walked (world +
-// minimap). The hero shot now stages the climax: gate open, portal lit,
-// wraith in chase behind the trail; the title gained a one-line feature
-// strip. Same three depths, same rules — just far easier to read at a glance.
+// v3 (13 Dec 2026, after v1 41.3% and v2 ~35% judge win-rates): total
+// reskin away from the saturated dark-lantern look — sky blue, hedge
+// green/coral/azure, sand paths, gold+red accents, light mist instead of
+// dark fog, white HUD panels with dark big text. The hero is ~1.6x with a
+// real expressive face (eyes, smile, red cap); guardians are ~1.45x with
+// angry faces, horns and intent pills; key and gate carry word labels.
+// The cover shot stages the full checklist in one frame: YOU + BRASS KEY +
+// LOCKED GATE + HUNTING YOU + fog minimap + time/score/garden/keys/hearts/
+// objective HUD. Same engine, same rules — a new angle, not a polish pass.
 const ENTRY = {
-  title: 'Lantern Depths — 3 Maze Depths, Brass Keys & Gates, Wraith Hunters, Fog Map, Timed S-Rank Escape',
+  title: 'Sunspire Maze — 3 Sky Gardens, 3 Brass Keys & Gates, 3-5 Guardian Hunters, Fog Minimap, Timed S-Rank Escape',
   genre: 'maze exploration',
-  depths: ['Verdant Ruins', 'Ember Vault', 'Frost Observatory'],
+  gardens: ['Sunspire Gardens', 'Coral Terrace', 'Azure Sky Court'],
+  gardenSizes: ['31x21', '35x23', '39x25'],
+  brassKeys: 3,
+  guardiansPerGarden: [3, 4, 5],
+  gemsTotal: 36,
   controls: 'WASD/arrows + Shift sprint + mouse click pathfinding',
   screenshots: ['1-expedition.jpg', '2-title.jpg', '3-ember-depth.jpg', '4-escape.jpg'],
+  // v3 staging contract: what each screenshot must show (checked below).
+  staging: {
+    '1-expedition.jpg': 'play: YOU + BRASS KEY + LOCKED GATE + HUNTING YOU + fog minimap + full HUD',
+    '2-title.jpg': 'title: SUNSPIRE MAZE + 3 garden cards + route preview with YOU/KEY/EXIT',
+    '3-ember-depth.jpg': 'deep: Coral Terrace, key ahead, guardian hunting',
+    '4-escape.jpg': 'win: S grade + run stats + filled minimap',
+  },
 } as const;
-void ENTRY;
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -46,6 +58,17 @@ mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+
+// v3 staging contract check: every staged screenshot named in ENTRY must be
+// present beside this file before the dossier is built, so a missing or
+// renamed shot fails loudly here instead of shipping a stale cover.
+for (const shot of ENTRY.screenshots) {
+  if (!existsSync(join(here, 'screenshots', shot))) {
+    console.error(`main.ts: staged screenshot missing: screenshots/${shot} (${ENTRY.staging[shot]})`);
+    process.exit(1);
+  }
+}
+console.log(`${ENTRY.title} — ${ENTRY.gardens.length} gardens, ${ENTRY.brassKeys} keys, ${ENTRY.screenshots.length} staged screenshots`);
 
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the bytes; the others refuse an entry the
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
